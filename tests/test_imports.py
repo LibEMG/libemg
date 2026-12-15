@@ -13,6 +13,8 @@ whole library unimportable, regardless of what the user meant to use.
 
 import importlib
 import pkgutil
+import subprocess
+import sys
 
 import pytest
 
@@ -75,3 +77,20 @@ def test_module_imports(module_name):
 def test_public_module_is_reachable_from_the_package(module_name):
     """The modules users are told to import in the documentation."""
     importlib.import_module(module_name)
+
+
+def test_importing_libemg_does_not_load_torch_or_tslearn():
+    """`import libemg` must not pull in the optional discrete-model backends.
+
+    PyTorch is an optional extra, and tslearn imports torch itself whenever it
+    is installed. Loading either at package import made torch a hard dependency
+    and, on Windows, clashed with Qt bindings imported earlier (issue #139).
+    A fresh interpreter is used so modules imported by other tests do not count.
+    """
+    code = (
+        "import sys, libemg; "
+        "print(sorted(m for m in ('torch', 'tslearn') if m in sys.modules))"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "[]"
