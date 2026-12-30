@@ -71,3 +71,39 @@ def test_REMOVE2(om):
     preds2, labels2 = om._ignore_rejected(preds, labels)
     assert np.all(preds2 == preds)
     assert np.all(labels2 == labels)
+
+
+def test_PREC_never_predicted_class(om):
+    import warnings
+    y_true = np.array([0, 0, 1, 1, 2, 2, 2, 2])
+    y_predictions = np.array([0, 1, 1, 1, -1, -1, 0, -1])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        prec = om.get_PREC(y_true, y_predictions)
+    kept = y_predictions != -1
+    expected = precision_score(y_true[kept], y_predictions[kept],
+                               average='weighted', zero_division=0)
+    assert prec == pytest.approx(expected)
+
+def test_F1_never_predicted_class(om):
+    import warnings
+    y_true = np.array([0, 0, 1, 1, 2, 2, 2, 2])
+    y_predictions = np.array([0, 1, 1, 1, -1, -1, 0, -1])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        f1 = om.get_F1(y_true, y_predictions)
+    kept = y_predictions != -1
+    expected = f1_score(y_true[kept], y_predictions[kept],
+                        average='weighted', zero_division=0)
+    assert f1 == pytest.approx(expected)
+
+def test_F1_zero_precision_and_recall(om):
+    import warnings
+    y_true = np.array([0, 1])
+    y_predictions = np.array([1, 0])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        f1 = om.get_F1(y_true, y_predictions)
+    assert f1 == 0.0
+    assert f1 == f1_score(y_true, y_predictions, average='weighted',
+                          zero_division=0)
