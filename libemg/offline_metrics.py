@@ -305,7 +305,10 @@ class OfflineMetrics:
             tp = len(np.where(y_predictions[c_true] == classes[c])[0])
             fp = len(np.where(y_predictions[c_false] == classes[c])[0])
             weights[c] = len(c_true[0])/len(y_true)
-            precision[c] = tp / (tp + fp)
+            # A class that is never predicted (e.g. all of its samples were
+            # rejected) has undefined precision; report 0, matching
+            # sklearn's zero_division=0 convention.
+            precision[c] = tp / (tp + fp) if (tp + fp) > 0 else 0.0
         return precision, weights
 
     def get_F1(self, y_true, y_predictions):
@@ -329,7 +332,11 @@ class OfflineMetrics:
         y_predictions, y_true = self._ignore_rejected(y_predictions, y_true)
         prec, weights = self._get_PREC_helper(y_true, y_predictions)
         recall, _ = self._get_RECALL_helper(y_true, y_predictions)
-        f1 = 2 * (prec * recall) / (prec + recall)
+        # Where precision and recall are both 0, F1 is 0 rather than NaN
+        # (sklearn's zero_division=0 convention).
+        f1 = np.divide(2 * (prec * recall), (prec + recall),
+                       out=np.zeros_like(prec, dtype=float),
+                       where=(prec + recall) != 0)
         return np.average(f1, weights=weights)  
     
     def get_R2(self, y_true, y_predictions):
